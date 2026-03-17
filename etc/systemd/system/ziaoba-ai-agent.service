@@ -1,0 +1,21 @@
+# /etc/systemd/system/ziaoba-ai-agent.service
+# Systemd service for Ziaoba AI Operations Agent
+# Version: 1.0.0
+
+[Unit]
+Description=Ziaoba AI Operations Agent
+After=network.target redis-server.service
+
+[Service]
+Type=simple
+User=monitoring
+Group=monitoring
+WorkingDirectory=/opt/ziaoba-monitor/agent/
+EnvironmentFile=-/etc/ziaoba/gemini.env
+EnvironmentFile=-/etc/ziaoba/redis.env
+ExecStart=/usr/bin/python3 /opt/ziaoba-monitor/agent/ziaoba_agent.py
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

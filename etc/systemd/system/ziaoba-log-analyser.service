@@ -1,0 +1,19 @@
+# /etc/systemd/system/ziaoba-log-analyser.service
+# Systemd service for Ziaoba Log Analyser
+# Version: 1.0.0
+
+[Unit]
+Description=Ziaoba Log Fill Rate Analyser
+After=network.target
+
+[Service]
+Type=simple
+User=monitoring
+Group=monitoring
+ExecStart=/usr/bin/python3 /opt/ziaoba-monitor/scripts/log_fill_rate_analyser.py
+Restart=always
+RestartSec=10
+WorkingDirectory=/opt/ziaoba-monitor/scripts/
+
+[Install]
+WantedBy=multi-user.target

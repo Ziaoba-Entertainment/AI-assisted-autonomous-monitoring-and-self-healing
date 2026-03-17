@@ -1,0 +1,20 @@
+# /etc/systemd/system/ziaoba-exporter.service
+# Systemd service for Ziaoba Prometheus Exporter
+# Version: 1.0.0
+
+[Unit]
+Description=Ziaoba Custom Prometheus Exporter
+After=network.target redis-server.service
+
+[Service]
+Type=simple
+User=monitoring
+Group=monitoring
+WorkingDirectory=/opt/ziaoba-monitor/exporters/
+EnvironmentFile=-/etc/ziaoba/redis.env
+ExecStart=/usr/bin/python3 /opt/ziaoba-monitor/exporters/ziaoba_exporter.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

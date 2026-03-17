@@ -1,0 +1,35 @@
+# /etc/prometheus/alertmanager.yml
+# Alertmanager Configuration for Ziaoba VOD Platform
+# Version: 1.0.0
+
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ['alertname', 'team', 'severity']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: 'ai-agent-webhook'
+  routes:
+    - match:
+        severity: critical
+      receiver: 'ai-agent-webhook'
+      group_wait: 10s
+    - match:
+        severity: warning
+      receiver: 'ai-agent-webhook'
+      group_wait: 5m
+
+receivers:
+  - name: 'ai-agent-webhook'
+    webhook_configs:
+      - url: 'http://127.0.0.1:9300/alert'
+        send_resolved: true
+
+inhibit_rules:
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'team']

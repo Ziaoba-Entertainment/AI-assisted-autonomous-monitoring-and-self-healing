@@ -1,0 +1,312 @@
+# /etc/prometheus/alert_rules.yml
+# Prometheus Alerting Rules for Ziaoba VOD Platform
+# Version: 1.0.0
+
+groups:
+  - name: infrastructure
+    rules:
+      - alert: HighCPU
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 75
+        for: 5m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: "CPU usage is at {{ $value | printf \"%.2f\" }}% for more than 5 minutes."
+
+      - alert: CriticalCPU
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+        for: 2m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Critical CPU usage on {{ $labels.instance }}"
+          description: "CPU usage is at {{ $value | printf \"%.2f\" }}% for more than 2 minutes."
+
+      - alert: HighRAM
+        expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "High RAM usage on {{ $labels.instance }}"
+          description: "RAM usage is at {{ $value | printf \"%.2f\" }}% for more than 5 minutes."
+
+      - alert: CriticalRAM
+        expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes * 100 > 95
+        for: 2m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Critical RAM usage on {{ $labels.instance }}"
+          description: "RAM usage is at {{ $value | printf \"%.2f\" }}% for more than 2 minutes."
+
+      - alert: HighDisk
+        expr: (node_filesystem_size_bytes{mountpoint="/"} - node_filesystem_free_bytes{mountpoint="/"}) / node_filesystem_size_bytes{mountpoint="/"} * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "High Disk usage on {{ $labels.instance }}"
+          description: "Disk usage on / is at {{ $value | printf \"%.2f\" }}%."
+
+      - alert: CriticalDisk
+        expr: (node_filesystem_size_bytes{mountpoint="/"} - node_filesystem_free_bytes{mountpoint="/"}) / node_filesystem_size_bytes{mountpoint="/"} * 100 > 95
+        for: 2m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Critical Disk usage on {{ $labels.instance }}"
+          description: "Disk usage on / is at {{ $value | printf \"%.2f\" }}%."
+
+      - alert: HighNetworkThroughput
+        expr: (rate(node_network_receive_bytes_total[5m]) + rate(node_network_transmit_bytes_total[5m])) * 8 > 750000000
+        for: 5m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "High Network Throughput on {{ $labels.instance }}"
+          description: "Network throughput is at {{ $value | humanizeBits }}ps."
+
+      - alert: CriticalNetworkThroughput
+        expr: (rate(node_network_receive_bytes_total[5m]) + rate(node_network_transmit_bytes_total[5m])) * 8 > 900000000
+        for: 2m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Critical Network Throughput on {{ $labels.instance }}"
+          description: "Network throughput is at {{ $value | humanizeBits }}ps."
+
+  - name: transcoder
+    rules:
+      - alert: FFmpegProcessCountHigh
+        expr: ziaoba_ffmpeg_process_count >= 2
+        for: 5m
+        labels:
+          severity: warning
+          team: media
+        annotations:
+          summary: "High FFmpeg process count"
+          description: "There are {{ $value }} FFmpeg processes running."
+
+      - alert: FFmpegProcessCountCritical
+        expr: ziaoba_ffmpeg_process_count > 2
+        for: 2m
+        labels:
+          severity: critical
+          team: media
+        annotations:
+          summary: "Critical FFmpeg process count"
+          description: "There are {{ $value }} FFmpeg processes running (limit is 2)."
+
+      - alert: TranscodeQueueDepthWarning
+        expr: ziaoba_transcode_queue_depth{queue="transcode_queue"} > 20
+        for: 5m
+        labels:
+          severity: warning
+          team: media
+        annotations:
+          summary: "Transcode queue depth warning"
+          description: "Main transcode queue depth is {{ $value }}."
+
+      - alert: TranscodeQueueDepthCritical
+        expr: ziaoba_transcode_queue_depth{queue="transcode_queue"} > 50
+        for: 2m
+        labels:
+          severity: critical
+          team: media
+        annotations:
+          summary: "Transcode queue depth critical"
+          description: "Main transcode queue depth is {{ $value }}."
+
+      - alert: TranscodeFailureRateWarning
+        expr: (rate(ziaoba_job_failed_count[1h]) / rate(ziaoba_job_total_count[1h])) * 100 > 5
+        for: 10m
+        labels:
+          severity: warning
+          team: media
+        annotations:
+          summary: "Transcode failure rate warning"
+          description: "Failure rate is {{ $value | printf \"%.2f\" }}% over the last hour."
+
+      - alert: TranscodeFailureRateCritical
+        expr: (rate(ziaoba_job_failed_count[1h]) / rate(ziaoba_job_total_count[1h])) * 100 > 10
+        for: 5m
+        labels:
+          severity: critical
+          team: media
+        annotations:
+          summary: "Transcode failure rate critical"
+          description: "Failure rate is {{ $value | printf \"%.2f\" }}% over the last hour."
+
+      - alert: JobStuckWarning
+        expr: ziaoba_job_stuck_count > 0
+        for: 180m
+        labels:
+          severity: warning
+          team: media
+        annotations:
+          summary: "Stuck transcode jobs detected"
+          description: "There are {{ $value }} jobs stuck in processing for over 3 hours."
+
+      - alert: JobStuckCritical
+        expr: ziaoba_job_stuck_count > 0
+        for: 240m
+        labels:
+          severity: critical
+          team: media
+        annotations:
+          summary: "Critical stuck transcode jobs"
+          description: "There are {{ $value }} jobs stuck in processing for over 4 hours."
+
+      - alert: WindowsWorkerHeartbeatLost
+        expr: ziaoba_windows_worker_alive == 0
+        for: 90s
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Windows Worker Heartbeat Lost"
+          description: "The Windows transcoding worker has not sent a heartbeat for over 90 seconds."
+
+      - alert: RedisMemoryWarning
+        expr: (redis_memory_used_bytes / redis_memory_max_bytes) * 100 > 70
+        for: 5m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "Redis memory warning"
+          description: "Redis memory usage is at {{ $value | printf \"%.2f\" }}%."
+
+      - alert: RedisMemoryCritical
+        expr: (redis_memory_used_bytes / redis_memory_max_bytes) * 100 > 90
+        for: 2m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Redis memory critical"
+          description: "Redis memory usage is at {{ $value | printf \"%.2f\" }}%."
+
+  - name: adserver
+    rules:
+      - alert: AdFillRateWarning
+        expr: ziaoba_ad_fill_rate < 90
+        for: 10m
+        labels:
+          severity: warning
+          team: adserver
+        annotations:
+          summary: "Ad fill rate warning"
+          description: "Ad fill rate has dropped to {{ $value | printf \"%.2f\" }}%."
+
+      - alert: AdFillRateCritical
+        expr: ziaoba_ad_fill_rate < 80
+        for: 5m
+        labels:
+          severity: critical
+          team: adserver
+        annotations:
+          summary: "Ad fill rate critical"
+          description: "Ad fill rate is critically low at {{ $value | printf \"%.2f\" }}%."
+
+      - alert: ManifestLatencyWarning
+        expr: ziaoba_manifest_latency_ms > 200
+        for: 5m
+        labels:
+          severity: warning
+          team: adserver
+        annotations:
+          summary: "High manifest latency"
+          description: "Manifest generation latency is {{ $value }}ms."
+
+      - alert: ManifestLatencyCritical
+        expr: ziaoba_manifest_latency_ms > 500
+        for: 2m
+        labels:
+          severity: critical
+          team: adserver
+        annotations:
+          summary: "Critical manifest latency"
+          description: "Manifest generation latency is {{ $value }}ms."
+
+      - alert: NginxErrorRateWarning
+        expr: (rate(nginx_http_requests_total{status=~\"5..\"}[5m]) / rate(nginx_http_requests_total[5m])) * 100 > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "Nginx 5xx error rate warning"
+          description: "Nginx 5xx error rate is {{ $value | printf \"%.2f\" }}%."
+
+      - alert: NginxErrorRateCritical
+        expr: (rate(nginx_http_requests_total{status=~\"5..\"}[5m]) / rate(nginx_http_requests_total[5m])) * 100 > 2
+        for: 2m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Nginx 5xx error rate critical"
+          description: "Nginx 5xx error rate is {{ $value | printf \"%.2f\" }}%."
+
+      - alert: StitchErrorRateWarning
+        expr: ziaoba_stitch_error_rate > 3
+        for: 5m
+        labels:
+          severity: warning
+          team: adserver
+        annotations:
+          summary: "Ad stitch error rate warning"
+          description: "Stitch error rate is {{ $value | printf \"%.2f\" }}%."
+
+      - alert: StitchErrorRateCritical
+        expr: ziaoba_stitch_error_rate > 5
+        for: 2m
+        labels:
+          severity: critical
+          team: adserver
+        annotations:
+          summary: "Ad stitch error rate critical"
+          description: "Stitch error rate is {{ $value | printf \"%.2f\" }}%."
+
+      - alert: ImpressionDropWarning
+        expr: ziaoba_impression_count_1h < (avg_over_time(ziaoba_impression_count_1h[24h]) * 0.75)
+        for: 15m
+        labels:
+          severity: warning
+          team: adserver
+        annotations:
+          summary: "Impression drop detected"
+          description: "Impressions in the last hour are 25% below the 24h average."
+
+  - name: integration
+    rules:
+      - alert: RedisListenerDown
+        expr: ziaoba_integration_subscriber_count == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Ad Redis Listener is down"
+          description: "No subscribers found on transcoder:events channel. Ad integration is broken."
+
+      - alert: ServiceDown
+        expr: probe_success == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Service {{ $labels.instance }} is down"
+          description: "Blackbox probe failed for {{ $labels.instance }}."

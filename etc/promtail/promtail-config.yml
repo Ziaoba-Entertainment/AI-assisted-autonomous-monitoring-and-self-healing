@@ -1,0 +1,132 @@
+# /etc/promtail/promtail-config.yml
+# Promtail Configuration for Ziaoba VOD Platform
+# Version: 1.0.0
+
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://localhost:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: transcoder-worker
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          app: transcoder
+          component: worker
+          host: '192.168.0.103'
+          __path__: /var/log/transcoder/worker.log
+    pipeline_stages:
+      - regex:
+          expression: "^Job (?P<job_id>\\S+) completed on (?P<worker>\\S+) in (?P<duration_s>\\d+)s"
+      - labels:
+          job_id:
+          worker:
+          duration_s:
+
+  - job_name: transcoder-webui
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          app: transcoder
+          component: webui
+          host: '192.168.0.103'
+          __path__: /var/log/transcoder/webui.log
+
+  - job_name: transcoder-router
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          app: transcoder
+          component: router
+          host: '192.168.0.103'
+          __path__: /var/log/transcoder/router.log
+
+  - job_name: adserver-app
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          app: adserver
+          component: ssai
+          host: '192.168.0.103'
+          __path__: /opt/adserver/adserver.log
+    pipeline_stages:
+      - regex:
+          expression: "Stitched (?P<content_type>\\S+)/(?P<title>\\S+): pre=(?P<pre>\\d+), mid=(?P<mid>\\d+), post=(?P<post>\\d+)"
+      - template:
+          source: zero_fill
+          template: '{{ if and (eq .pre "0") (eq .mid "0") (eq .post "0") }}true{{ else }}false{{ end }}'
+      - labels:
+          zero_fill:
+
+  - job_name: adserver-admin
+    journal:
+      max_age: 12h
+      path: /var/log/journal
+      labels:
+        app: adserver
+        component: admin
+        host: '192.168.0.103'
+    relabel_configs:
+      - source_labels: ['__journal__systemd_unit']
+        target_label: 'unit'
+      - source_labels: ['unit']
+        regex: 'adserver-admin.service'
+        action: keep
+
+  - job_name: nginx-streaming
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          app: nginx
+          component: hls-delivery
+          host: '192.168.0.103'
+          __path__: /var/log/nginx/streaming_access.log
+    pipeline_stages:
+      - regex:
+          expression: "^(?P<remote_addr>\\S+) - (?P<remote_user>\\S+) \\[(?P<time_local>.*?)\\] \"(?P<method>\\S+) (?P<path>\\S+) (?P<protocol>\\S+)\" (?P<status>\\d+) (?P<bytes_sent>\\d+) \"(?P<http_referer>.*?)\" \"(?P<http_user_agent>.*?)\"(?: \"(?P<request_time>\\S+)\")?"
+      - labels:
+          method:
+          status:
+
+  - job_name: nginx-error
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          app: nginx
+          component: error
+          host: '192.168.0.103'
+          __path__: /var/log/nginx/streaming_error.log
+
+  - job_name: nginx-ssai
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          app: nginx
+          component: ssai-proxy
+          host: '192.168.0.103'
+          __path__: /var/log/nginx/access.log
+    pipeline_stages:
+      - regex:
+          expression: "^(?P<remote_addr>\\S+) - (?P<remote_user>\\S+) \\[(?P<time_local>.*?)\\] \"(?P<method>\\S+) (?P<path>\\S+) (?P<protocol>\\S+)\" (?P<status>\\d+) (?P<bytes_sent>\\d+) \"(?P<http_referer>.*?)\" \"(?P<http_user_agent>.*?)\""
+      - template:
+          source: endpoint_type
+          template: '{{ if Match .path "^/playlist/" }}playlist{{ else if Match .path "^/ads/" }}ads{{ else }}other{{ end }}'
+      - labels:
+          endpoint_type:
+      - drop:
+          expression: ".*"
+          source: endpoint_type
+          value: "other"

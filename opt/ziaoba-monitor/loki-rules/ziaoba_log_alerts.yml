@@ -1,0 +1,84 @@
+# /opt/ziaoba-monitor/loki-rules/ziaoba_log_alerts.yml
+# Loki LogQL Alert Rules for Ziaoba VOD Platform
+# Version: 1.0.0
+
+groups:
+  - name: log_alerts
+    rules:
+      - alert: FFmpegCrashDetected
+        expr: |
+          {app="transcoder",component="worker"} |= "Conversion failed"
+          or {app="transcoder",component="worker"} |~ "ERROR|SIGKILL|signal 9"
+        for: 0m
+        labels:
+          severity: critical
+          team: media
+        annotations:
+          summary: "FFmpeg process crashed on {{ $labels.host }}"
+          description: "A crash or conversion failure was detected in the transcoder worker logs."
+
+      - alert: AdZeroFillRateSpike
+        expr: |
+          count_over_time({app="adserver",zero_fill="true"}[5m]) > 10
+        for: 1m
+        labels:
+          severity: warning
+          team: adserver
+        annotations:
+          summary: "Ad zero-fill rate spike"
+          description: "More than 10 zero-fill ad requests detected in the last 5 minutes."
+
+      - alert: AdZeroFillRateCritical
+        expr: |
+          count_over_time({app="adserver",zero_fill="true"}[5m]) > 50
+        for: 1m
+        labels:
+          severity: critical
+          team: adserver
+        annotations:
+          summary: "Critical ad zero-fill rate"
+          description: "More than 50 zero-fill ad requests detected in the last 5 minutes. Ad server may be empty or failing."
+
+      - alert: NginxUpstreamErrors
+        expr: |
+          {app="nginx",component="error"} |~ "upstream timed out|connect\\(\\)\ failed"
+        for: 2m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "Nginx upstream errors detected"
+          description: "Nginx is reporting upstream timeouts or connection failures."
+
+      - alert: ManifestRewriteSlow
+        expr: |
+          avg_over_time({app="nginx",component="ssai-proxy",endpoint_type="playlist"} | unwrap duration_ms [2m]) > 200
+        for: 2m
+        labels:
+          severity: warning
+          team: adserver
+        annotations:
+          summary: "Slow manifest rewrite detected"
+          description: "Average manifest rewrite time is over 200ms."
+
+      - alert: RedisListenerSilent
+        expr: |
+          absent_over_time({app="adserver",component="ssai"}[10m])
+        for: 0m
+        labels:
+          severity: critical
+          team: adserver
+        annotations:
+          summary: "Ad Server logs are silent"
+          description: "No logs received from the Ad Server SSAI component for 10 minutes. Service might be down."
+
+      - alert: WindowsWorkerOutputSilent
+        expr: |
+          absent_over_time({app="transcoder",component="router"} |= "win_worker" [30m])
+        for: 0m
+        labels:
+          severity: warning
+          team: media
+        annotations:
+          summary: "Windows Worker output silent"
+          description: "No activity from the Windows worker detected in the router logs for 30 minutes."

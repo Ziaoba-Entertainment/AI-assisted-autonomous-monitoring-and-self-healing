@@ -1,0 +1,15 @@
+[Unit]
+Description=Ziaoba Log Analyser Service
+After=network.target loki.service
+
+[Service]
+Type=simple
+User=monitoring
+Group=monitoring
+WorkingDirectory=/opt/ziaoba-monitor/scripts/
+ExecStart=/opt/ziaoba-monitor/venv/bin/python /opt/ziaoba-monitor/scripts/log_fill_rate_analyser.py
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,87 @@
+# /etc/prometheus/prometheus.yml
+# Prometheus Scrape Configuration for Ziaoba VOD Platform
+# Version: 1.0.0
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    monitor: 'ziaoba-monitor'
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - '127.0.0.1:9093'
+
+rule_files:
+  - "/etc/prometheus/alert_rules.yml"
+
+scrape_configs:
+  - job_name: 'node_exporter'
+    static_configs:
+      - targets: ['127.0.0.1:9100']
+
+  - job_name: 'windows_exporter'
+    static_configs:
+      - targets: ['192.168.0.105:9182']
+
+  - job_name: 'redis_exporter_db0'
+    static_configs:
+      - targets: ['127.0.0.1:9121']
+    params:
+      check-keys: ["transcode_queue", "local_transcode_queue", "windows_transcode_queue"]
+    metrics_path: /metrics
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9121
+
+  - job_name: 'redis_queues'
+    scrape_interval: 5s
+    static_configs:
+      - targets: ['127.0.0.1:9200']
+    metrics_path: /metrics
+    params:
+      collect[]:
+        - ziaoba_transcode_queue_depth
+
+  - job_name: 'windows_heartbeat'
+    scrape_interval: 5s
+    static_configs:
+      - targets: ['127.0.0.1:9200']
+    metrics_path: /metrics
+    params:
+      collect[]:
+        - ziaoba_windows_worker_alive
+
+  - job_name: 'nginx_exporter'
+    static_configs:
+      - targets: ['127.0.0.1:9113']
+
+  - job_name: 'ziaoba_exporter'
+    static_configs:
+      - targets: ['127.0.0.1:9200']
+
+  - job_name: 'blackbox_exporter'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://127.0.0.1:6667/health         # transcoder-webhook
+          - http://127.0.0.1:6666/api/queue/status # transcoder-webui
+          - http://127.0.0.1:8083/health          # adserver
+          - http://127.0.0.1:8089/health          # adserver-admin
+          - http://127.0.0.1:9200/metrics         # ziaoba-exporter
+          - http://127.0.0.1:9300/health          # ziaoba-ai-agent
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115

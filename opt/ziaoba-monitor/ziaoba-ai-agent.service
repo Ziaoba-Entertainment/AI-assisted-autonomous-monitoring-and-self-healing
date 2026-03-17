@@ -1,0 +1,17 @@
+[Unit]
+Description=Ziaoba AI Monitoring Agent
+After=network.target prometheus.service loki.service
+
+[Service]
+Type=simple
+User=monitoring
+Group=monitoring
+WorkingDirectory=/opt/ziaoba-monitor/agent/
+EnvironmentFile=-/etc/ziaoba/gemini.env
+EnvironmentFile=-/etc/ziaoba/github.env
+ExecStart=/opt/ziaoba-monitor/venv/bin/python /opt/ziaoba-monitor/agent/ziaoba_agent.py
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

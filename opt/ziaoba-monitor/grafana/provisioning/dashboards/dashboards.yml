@@ -1,0 +1,16 @@
+# /opt/ziaoba-monitor/grafana/provisioning/dashboards/dashboards.yml
+# Grafana Dashboard Provisioning for Ziaoba VOD Platform
+# Version: 1.0.0
+
+apiVersion: 1
+
+providers:
+  - name: 'Ziaoba Dashboards'
+    orgId: 1
+    folder: ''
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /opt/ziaoba-monitor/grafana/dashboards/

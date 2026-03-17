@@ -1,0 +1,16 @@
+[Unit]
+Description=Ziaoba Custom Prometheus Exporter
+After=network.target redis-server.service
+
+[Service]
+Type=simple
+User=monitoring
+Group=monitoring
+WorkingDirectory=/opt/ziaoba-monitor/exporters/
+EnvironmentFile=-/etc/ziaoba/redis.env
+ExecStart=/opt/ziaoba-monitor/venv/bin/python /opt/ziaoba-monitor/exporters/ziaoba_exporter.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,18 @@
+# /opt/ziaoba-monitor/grafana/provisioning/datasources/datasources.yml
+# Grafana Datasource Provisioning for Ziaoba VOD Platform
+# Version: 1.0.0
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    url: http://localhost:9090
+    access: proxy
+    isDefault: true
+    editable: true
+  - name: Loki
+    type: loki
+    url: http://localhost:3100
+    access: proxy
+    editable: true
