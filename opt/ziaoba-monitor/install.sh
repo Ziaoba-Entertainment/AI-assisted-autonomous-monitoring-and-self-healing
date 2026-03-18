@@ -234,26 +234,38 @@ setup_venv() {
 deploy_file() {
     local src=$1
     local dst=$2
+    local src_trimmed="${src%/}"
+    local dst_trimmed="${dst%/}"
+    local src_is_dir=0
     
-    if [[ ! -f "$src" && ! -d "$src" ]]; then
+    if [[ ! -f "$src_trimmed" && ! -d "$src_trimmed" ]]; then
         log_warn "Source $src does not exist, skipping"
         return
     fi
 
+    [[ -d "$src_trimmed" ]] && src_is_dir=1
+
     # Resolve to absolute paths to compare
-    local abs_src=$(cd "$(dirname "$src")" && pwd)/$(basename "$src")
-    local abs_dst=$(mkdir -p "$(dirname "$dst")" && cd "$(dirname "$dst")" && pwd)/$(basename "$dst")
+    local abs_src=$(cd "$(dirname "$src_trimmed")" && pwd)/$(basename "$src_trimmed")
+    local abs_dst=$(mkdir -p "$(dirname "$dst_trimmed")" && cd "$(dirname "$dst_trimmed")" && pwd)/$(basename "$dst_trimmed")
 
     if [[ "$abs_src" == "$abs_dst" ]]; then
         return
     fi
 
-    if [[ -e "$dst" ]]; then
-        cp -r "$dst" "$dst.bak.$(date +%Y%m%d%H%M%S)"
+    if [[ -e "$dst_trimmed" ]]; then
+        cp -a "$dst_trimmed" "${dst_trimmed}.bak.$(date +%Y%m%d%H%M%S)"
     fi
-    mkdir -p "$(dirname "$dst")"
-    cp -r "$src" "$dst"
-    log_ok "Deployed: $dst"
+    mkdir -p "$(dirname "$dst_trimmed")"
+
+    if [[ $src_is_dir -eq 1 ]]; then
+        mkdir -p "$dst_trimmed"
+        cp -a "${src_trimmed}/." "$dst_trimmed/"
+    else
+        cp -a "$src_trimmed" "$dst_trimmed"
+    fi
+
+    log_ok "Deployed: $dst_trimmed"
 }
 
 deploy_configs() {
@@ -399,6 +411,26 @@ check_health() {
     fi
 
     return $failed
+}
+
+validate_configs() {
+    log_info "Validating configuration files..."
+    local cfg
+    for cfg in /etc/prometheus/prometheus.yml /etc/prometheus/alert_rules.yml /etc/prometheus/alertmanager.yml /etc/loki/loki-config.yml /etc/promtail/promtail-config.yml; do
+        if [[ ! -s "$cfg" ]]; then
+            log_error "Missing or empty config: $cfg"
+            return 1
+        fi
+    done
+
+    if command -v promtool >/dev/null 2>&1; then
+        promtool check config /etc/prometheus/prometheus.yml >/dev/null
+        promtool check rules /etc/prometheus/alert_rules.yml >/dev/null
+    else
+        log_warn "promtool not available; skipped deep Prometheus lint checks"
+    fi
+
+    log_ok "Configuration validation passed"
 }
 
 print_summary() {
@@ -564,7 +596,7 @@ cmd_logs() {
 # Main Dispatcher
 case "$COMMAND" in
     install)   cmd_install ;;
-    update)    deploy_configs; systemctl restart prometheus grafana-server loki promtail ;;
+    update)    deploy_configs; set_permissions; validate_configs; systemctl restart prometheus grafana-server loki promtail ziaoba-ai-agent ;;
     upgrade)   cmd_upgrade ;;
     status)    systemctl status prometheus prometheus-alertmanager grafana-server loki promtail ziaoba-exporter ziaoba-ai-agent ;;
     start)     start_stack ;;

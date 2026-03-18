@@ -7,7 +7,7 @@ route:
 receivers:
   - name: 'web.hook'
     webhook_configs:
-      - url: 'http://localhost:9300/webhook'
+      - url: 'http://localhost:9300/alert'
 inhibit_rules:
   - source_match:
       severity: 'critical'

@@ -218,10 +218,12 @@ async def get_history():
 
 if __name__ == "__main__":
     try:
-        with open('/opt/ziaoba-monitor/agent/agent.log', 'a') as f:
+        os.makedirs('/opt/ziaoba-monitor/agent/logs', exist_ok=True)
+        with open('/opt/ziaoba-monitor/agent/logs/agent.log', 'a') as f:
             f.write(f"{time.ctime()}: AI Agent starting on port 9300\n")
         uvicorn.run(app, host="0.0.0.0", port=9300)
     except Exception as e:
-        with open('/opt/ziaoba-monitor/agent/agent.log', 'a') as f:
+        os.makedirs('/opt/ziaoba-monitor/agent/logs', exist_ok=True)
+        with open('/opt/ziaoba-monitor/agent/logs/agent.log', 'a') as f:
             f.write(f"{time.ctime()}: AI Agent failed to start: {e}\n")
         exit(1)
